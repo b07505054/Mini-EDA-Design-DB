@@ -1,0 +1,11 @@
+cell INV
+  port A INPUT
+  port Y OUTPUT
+endcell
+
+cell TOP
+  port IN INPUT
+  inst u1 INV
+  net n1
+  connect u1.BAD n1
+endcell

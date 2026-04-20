@@ -1,0 +1,131 @@
+#include "parser/netlist_parser.h"
+#include "query/connectivity_query.h"
+#include "validate/checker.h"
+#include "io/serializer.h"
+#include "update/incremental_update.h"
+#include <iostream>
+
+using namespace eda;
+
+static void print_vector(const std::string& title, const std::vector<std::string>& items) {
+    std::cout << title << ":\n";
+    for (const auto& item : items) {
+        std::cout << "  - " << item << "\n";
+    }
+    if (items.empty()) {
+        std::cout << "  (none)\n";
+    }
+    std::cout << "\n";
+}
+
+int main(int argc, char** argv) {
+    std::string file_path = "examples/sample_design.net";
+    if (argc > 1) {
+        file_path = argv[1];
+    }
+
+    DesignDatabase db;
+    NetlistParser parser;
+    std::string error;
+
+    if (!parser.parse_file(file_path, db, error)) {
+        std::cerr << "Parse failed: " << error << "\n";
+        return 1;
+    }
+
+    std::cout << "Successfully parsed design file: " << file_path << "\n\n";
+
+    auto cell_names = db.list_cells();
+    print_vector("Cells", cell_names);
+
+    ConnectivityQuery query(db);
+
+    for (const auto& cell_name : cell_names) {
+        std::cout << "=== Cell: " << cell_name << " ===\n";
+        print_vector("Ports", query.list_cell_ports(cell_name));
+        print_vector("Instances", query.list_instances(cell_name));
+        print_vector("Nets", query.list_nets(cell_name));
+
+        for (const auto& net_name : query.list_nets(cell_name)) {
+            print_vector("Connections for net " + net_name, query.get_net_connections(cell_name, net_name));
+        }
+    }
+
+    print_vector("Hierarchical instance paths from TOP", query.list_instance_paths("TOP"));
+
+    std::string resolved_type;
+    if (query.resolve_instance_path("TOP/u1", resolved_type)) {
+        std::cout << "Resolved TOP/u1 -> master cell type: " << resolved_type << "\n";
+    }
+
+    if (query.resolve_instance_path("TOP/u2", resolved_type)) {
+        std::cout << "Resolved TOP/u2 -> master cell type: " << resolved_type << "\n";
+    }
+
+    std::string resolved_endpoint;
+    if (query.resolve_endpoint_path("TOP", "u2.Y", resolved_endpoint)) {
+        std::cout << "Resolved endpoint u2.Y: " << resolved_endpoint << "\n";
+    }
+
+    IncrementalUpdateEngine updater(db);
+    std::string update_error;
+
+    std::cout << "\n=== Incremental Update Demo ===\n";
+
+    if (updater.create_net("TOP", "n5", update_error)) {
+        std::cout << "Created net n5 in TOP\n";
+    } else {
+        std::cout << "Create net failed: " << update_error << "\n";
+    }
+
+    if (updater.move_connection("TOP", "u1.Y", "n2", "n5", update_error)) {
+        std::cout << "Moved connection u1.Y from n2 to n5\n";
+    } else {
+        std::cout << "Move connection failed: " << update_error << "\n";
+    }
+
+    if (updater.move_connection("TOP", "u2.A", "n2", "n5", update_error)) {
+        std::cout << "Moved connection u2.A from n2 to n5\n";
+    } else {
+        std::cout << "Move connection failed: " << update_error << "\n";
+    }
+
+    print_vector("Connections for net n2 after incremental update", query.get_net_connections("TOP", "n2"));
+    print_vector("Connections for net n5 after incremental update", query.get_net_connections("TOP", "n5"));
+
+    print_vector("Nets after cleanup", query.list_nets("TOP"));
+    if (db.remove_net_if_empty("TOP", "n2")) {
+        std::cout << "Removed empty net n2 after incremental update\n";
+    }
+
+DesignChecker checker(db);
+auto issues = checker.run_all_checks();
+
+    if (issues.empty()) {
+        std::cout << "\nValidation: PASS\n";
+    } else {
+        std::cout << "\nValidation: FOUND ISSUES\n";
+        for (const auto& issue : issues) {
+            std::cout << "  - " << issue << "\n";
+        }
+    }
+
+    DesignSerializer serializer;
+    std::string ser_error;
+    std::string out_path = "examples/roundtrip_output.net";
+
+    if (serializer.save_to_file(db, out_path, ser_error)) {
+        std::cout << "\nSerialized design to: " << out_path << "\n";
+    } else {
+        std::cout << "\nSerialization failed: " << ser_error << "\n";
+    }
+
+    DesignDatabase loaded_db;
+    if (serializer.load_from_file(out_path, loaded_db, ser_error)) {
+        std::cout << "Deserialization succeeded from: " << out_path << "\n";
+    } else {
+        std::cout << "Deserialization failed: " << ser_error << "\n";
+    }
+
+    return 0;
+}

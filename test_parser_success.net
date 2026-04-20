@@ -1,0 +1,4 @@
+cell INV
+  port A INPUT
+  port Y OUTPUT
+endcell

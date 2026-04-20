@@ -1,0 +1,54 @@
+# =========================
+# Build artifacts
+# =========================
+build/
+cmake-build-*/
+
+# CMake generated files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+
+# Executables / binaries
+*.exe
+*.out
+*.app
+*.dll
+*.so
+*.dylib
+
+# Object files
+*.o
+*.obj
+*.lo
+*.la
+
+# =========================
+# Visual Studio
+# =========================
+.vs/
+*.vcxproj.user
+*.VC.db
+
+# =========================
+# macOS
+# =========================
+.DS_Store
+
+# =========================
+# Logs / temp
+# =========================
+*.log
+*.tmp
+*.temp
+
+# =========================
+# Generated outputs
+# =========================
+examples/roundtrip_output.net
+
+# =========================
+# Misc
+# =========================
+*.swp

@@ -1,0 +1,38 @@
+# Primitive cells
+cell INV
+  port A INPUT
+  port Y OUTPUT
+endcell
+
+cell NAND2
+  port A INPUT
+  port B INPUT
+  port Y OUTPUT
+endcell
+
+# Top-level design
+cell TOP
+  port IN1 INPUT
+  port IN2 INPUT
+  port OUT OUTPUT
+
+  inst u1 INV
+  inst u2 NAND2
+
+  net n1
+  net n2
+  net n3
+  net n4
+
+  connect IN1 n1
+  connect u1.A n1
+
+  connect u1.Y n2
+  connect u2.A n2
+
+  connect IN2 n3
+  connect u2.B n3
+
+  connect u2.Y n4
+  connect OUT n4
+endcell

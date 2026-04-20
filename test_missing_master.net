@@ -1,0 +1,6 @@
+cell TOP
+  port IN INPUT
+  inst u1 MISSING
+  net n1
+  connect IN n1
+endcell

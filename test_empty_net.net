@@ -1,0 +1,4 @@
+cell TOP
+  port IN INPUT
+  net n1
+endcell
