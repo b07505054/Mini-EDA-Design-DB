@@ -1,3 +1,4 @@
+#include "agent/tool_router.h"
 #include "parser/netlist_parser.h"
 #include "query/connectivity_query.h"
 #include "validate/checker.h"
@@ -16,6 +17,14 @@ static void print_vector(const std::string& title, const std::vector<std::string
         std::cout << "  (none)\n";
     }
     std::cout << "\n";
+}
+
+static void print_structured_output(const StructuredOutput& output) {
+    std::cout << "\n=== Tool: " << output.tool_name << " ===\n";
+    std::cout << output.summary << "\n";
+    for (const auto& section : output.sections) {
+        print_vector(section.name, section.items);
+    }
 }
 
 int main(int argc, char** argv) {
@@ -98,8 +107,8 @@ int main(int argc, char** argv) {
         std::cout << "Removed empty net n2 after incremental update\n";
     }
 
-DesignChecker checker(db);
-auto issues = checker.run_all_checks();
+    DesignChecker checker(db);
+    auto issues = checker.run_all_checks();
 
     if (issues.empty()) {
         std::cout << "\nValidation: PASS\n";
@@ -126,6 +135,23 @@ auto issues = checker.run_all_checks();
     } else {
         std::cout << "Deserialization failed: " << ser_error << "\n";
     }
+
+    std::cout << "\n=== Agent / Tool Router Demo ===\n";
+    Planner planner;
+    EdaToolRouter router(db);
+
+    print_structured_output(router.run(planner.plan("give me a database summary")));
+    print_structured_output(router.run(planner.plan("run connectivity on TOP nets")));
+    print_structured_output(router.run(planner.plan("estimate critical timing path")));
+    print_structured_output(router.run(planner.plan("search RAG context for u2 NAND2 net")));
+
+    ToolRequest spice_request;
+    spice_request.intent = ToolIntent::SpiceLog;
+    spice_request.payload =
+        "Warning: timestep reduced\n"
+        ".measure tran delay = 1.25e-09\n"
+        "total power = 2.4e-03\n";
+    print_structured_output(router.run(spice_request));
 
     return 0;
 }

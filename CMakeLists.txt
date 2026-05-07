@@ -14,6 +14,10 @@ set(PROJECT_SOURCES
     src/checker.cpp
     src/serializer.cpp
     src/incremental_update.cpp
+    src/timing_analysis.cpp
+    src/spice_log_analyzer.cpp
+    src/design_retrieval.cpp
+    src/tool_router.cpp
 )
 
 add_executable(mini_eda_design_db

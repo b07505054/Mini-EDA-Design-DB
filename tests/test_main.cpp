@@ -1,4 +1,8 @@
+#include "agent/tool_router.h"
+#include "analysis/spice_log_analyzer.h"
+#include "analysis/timing_analysis.h"
 #include "parser/netlist_parser.h"
+#include "retrieval/design_retrieval.h"
 #include "validate/checker.h"
 #include "query/connectivity_query.h"
 #include "io/serializer.h"
@@ -257,6 +261,112 @@ endcell
     assert(n2_conns.empty());
     assert(n5_conns.size() == 2);
 }
+
+static DesignDatabase build_sample_db() {
+    const std::string path = "test_agent_architecture.net";
+    write_file(path,
+R"(cell INV
+  port A INPUT
+  port Y OUTPUT
+endcell
+
+cell NAND2
+  port A INPUT
+  port B INPUT
+  port Y OUTPUT
+endcell
+
+cell TOP
+  port IN1 INPUT
+  port IN2 INPUT
+  port OUT OUTPUT
+  inst u1 INV
+  inst u2 NAND2
+  net n1
+  net n2
+  net n3
+  net n4
+  connect IN1 n1
+  connect u1.A n1
+  connect u1.Y n2
+  connect u2.A n2
+  connect IN2 n3
+  connect u2.B n3
+  connect u2.Y n4
+  connect OUT n4
+endcell
+)");
+
+    DesignDatabase db;
+    NetlistParser parser;
+    std::string err;
+    assert(parser.parse_file(path, db, err));
+    return db;
+}
+
+static void test_timing_analysis_engine() {
+    DesignDatabase db = build_sample_db();
+    TimingAnalysisEngine timing(db);
+    timing.set_cell_delay("INV", 0.5);
+    timing.set_cell_delay("NAND2", 1.5);
+
+    auto critical = timing.estimate_critical_path("TOP");
+    assert(critical.valid);
+    assert(critical.endpoint == "TOP.OUT");
+    assert(critical.arrival >= 1.5);
+    assert(!critical.path.empty());
+}
+
+static void test_spice_log_analyzer() {
+    SpiceLogAnalyzer analyzer;
+    auto summary = analyzer.analyze_text(
+        "Warning: timestep reduced\n"
+        ".measure tran delay = 2.0e-09\n"
+        "Error: singular matrix\n"
+    );
+
+    assert(summary.errors == 1);
+    assert(summary.warnings == 1);
+    assert(summary.measurements.size() == 1);
+}
+
+static void test_retrieval_index() {
+    DesignDatabase db = build_sample_db();
+    DesignRetrievalIndex index;
+    index.build_from_database(db);
+
+    auto results = index.search("u2 NAND2 net");
+    assert(!results.empty());
+    assert(results[0].score > 0);
+}
+
+static void test_planner_and_tool_router() {
+    DesignDatabase db = build_sample_db();
+    Planner planner;
+    EdaToolRouter router(db);
+
+    auto timing_request = planner.plan("please estimate critical timing");
+    assert(timing_request.intent == ToolIntent::Timing);
+
+    auto retrieval_request = planner.plan("search RAG context for u2 NAND2 net");
+    assert(retrieval_request.intent == ToolIntent::Retrieval);
+
+    auto timing_output = router.run(timing_request);
+    assert(timing_output.ok);
+    assert(timing_output.tool_name == "timing_analysis");
+
+    auto validation_output = router.run(planner.plan("run validation checks"));
+    assert(validation_output.ok);
+    assert(validation_output.tool_name == "rule_validation");
+
+    ToolRequest spice_request;
+    spice_request.intent = ToolIntent::SpiceLog;
+    spice_request.payload = ".measure tran delay = 1e-9\nWarning: convergence issue\n";
+    auto spice_output = router.run(spice_request);
+    assert(spice_output.ok);
+    assert(spice_output.tool_name == "spice_log_analyzer");
+}
+
 int main() {
     test_parser_success();
     test_missing_master_cell();
@@ -265,6 +375,10 @@ int main() {
     test_hierarchical_query();
     test_serialization_roundtrip();
     test_incremental_move_connection();
+    test_timing_analysis_engine();
+    test_spice_log_analyzer();
+    test_retrieval_index();
+    test_planner_and_tool_router();
     std::cout << "All tests passed.\n";
     return 0;
 }

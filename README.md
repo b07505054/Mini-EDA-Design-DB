@@ -4,6 +4,8 @@ A lightweight hierarchical design database and connectivity query engine impleme
 
 This project models core infrastructure concepts commonly found in EDA (Electronic Design Automation) platforms, including hierarchical design representation, connectivity management, structural validation, and incremental updates.
 
+It has also been upgraded into a small **agent-ready EDA tool platform**: user intent can be planned, routed into domain tools, executed against the design database, and returned as structured output for a CLI, API, or future frontend.
+
 ---
 
 ## Overview
@@ -35,8 +37,45 @@ Instead of treating the system as a one-time parser, it was extended into a **mu
 - Structural validation checks
 - Serialization / deserialization
 - Incremental update engine (no full re-parse required)
+- Planner / tool router layer for agent-style workflows
+- Structured output objects for CLI/API/frontend integration
+- Timing analysis engine with simple critical-path estimation
+- SPICE log analyzer for warnings, errors, and measurement extraction
+- Retrieval index over design objects for lightweight RAG-style context lookup
 - Unit testing for correctness
 - CMake-based build system
+
+---
+
+## Agent-Ready Architecture
+
+```txt
+User
+  |
+  v
+LLM Agent
+  |
+  v
+Planner / Tool Router
+  |
+  v
+EDA Tool Layer
+  |-- Netlist Parser
+  |-- Connectivity Query Engine
+  |-- Rule Validation Engine
+  |-- Timing Analysis Engine
+  |-- SPICE Log Analyzer
+  |-- Retrieval System (RAG-style index)
+  `-- Design Database
+  |
+  v
+Structured Output
+  |
+  v
+Frontend / CLI / API
+```
+
+The current implementation keeps the agent boundary deterministic and testable. The `Planner` maps natural-language-like requests into tool intents, `EdaToolRouter` invokes the correct domain engine, and each tool returns a `StructuredOutput` object instead of printing ad hoc text.
 
 ---
 
@@ -185,6 +224,10 @@ The project includes unit tests covering:
 - hierarchical query resolution
 - serialization/deserialization roundtrip
 - incremental update behavior
+- timing path estimation
+- SPICE log summary extraction
+- retrieval index search
+- planner and tool router dispatch
 
 Example:
 
@@ -195,6 +238,16 @@ All tests passed.
 ---
 
 ## System Design
+
+### 0. Planner, Tool Router, and Structured Output
+
+The agent-facing layer is intentionally small and deterministic:
+
+- `Planner` classifies user queries into tool intents
+- `EdaToolRouter` dispatches those intents to EDA engines
+- `StructuredOutput` carries status, summary, and named result sections
+
+This makes the project easy to connect to a future LLM agent while keeping core EDA logic testable without network calls or model dependencies.
 
 ### 1. Hierarchical Object Model
 
@@ -268,6 +321,34 @@ The system supports saving and reloading the design database via a custom text f
 
 ---
 
+## Added Analysis and Retrieval Engines
+
+### Timing Analysis Engine
+
+The timing engine estimates a critical path through the top-level connectivity graph using simple per-cell delay models. It is not a replacement for a production STA engine, but it demonstrates the architecture needed for timing-oriented EDA workflows:
+
+- top-level input arrival initialization
+- instance input/output propagation
+- critical endpoint reporting
+- structured path output
+
+### SPICE Log Analyzer
+
+The SPICE analyzer scans simulator logs and extracts:
+
+- errors
+- warnings
+- measurement lines
+- notable diagnostic lines
+
+This models the post-simulation analysis layer often needed in circuit design automation flows.
+
+### Retrieval System
+
+The retrieval index converts cells, instances, and nets into searchable text records. This gives a future LLM/RAG layer a deterministic way to retrieve relevant design context before answering questions or selecting tools.
+
+---
+
 ## Design Philosophy
 
 This project intentionally focuses on **infrastructure-level concerns** rather than application-level features.
@@ -285,11 +366,15 @@ Key ideas:
 ## Future Improvements
 
 - graph-based fan-in / fan-out traversal
+- richer STA data model with clocks, constraints, slew, and load
+- JSON structured output adapter for API usage
+- tool schema layer for direct LLM function calling
+- vector embedding backend for retrieval at larger scale
 - ID-based storage for better memory locality
 - performance benchmarking (parse/query/update latency)
 - transaction / rollback support
 - configurable validation severity levels
-- JSON or binary serialization format
+- binary serialization format
 
 ---
 
@@ -309,4 +394,15 @@ Instead of focusing on UI or ML workflows, this project emphasizes:
 
 ## Resume Summary
 
-Built a C++ hierarchical design database to model circuit-style structures including cells, instances, nets, and ports. Implemented parsing, connectivity queries, structural validation, serialization, and an incremental update engine to support localized edits without full re-parsing.
+Built a C++ hierarchical EDA design database and agent-ready tool platform for circuit-style structures including cells, instances, nets, and ports. Implemented netlist parsing, connectivity queries, structural validation, incremental updates, serialization, timing-path estimation, SPICE log analysis, retrieval indexing, planner/tool routing, and structured outputs suitable for CLI/API/frontend integration.
+
+## JD Alignment
+
+This project demonstrates experience relevant to EDA infrastructure and AI-assisted engineering tools:
+
+- modern C++ systems design with explicit ownership and modular boundaries
+- parser, in-memory database, query engine, and validation engine implementation
+- incremental update flow for mutable design state
+- deterministic tool-routing architecture that can sit behind an LLM agent
+- structured outputs suitable for automation, APIs, and UI consumption
+- timing, simulation-log, and retrieval components that mirror real EDA workflow stages
