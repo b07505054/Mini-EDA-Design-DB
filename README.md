@@ -39,9 +39,16 @@ Instead of treating the system as a one-time parser, it was extended into a **mu
 - Incremental update engine (no full re-parse required)
 - Planner / tool router layer for agent-style workflows
 - Structured output objects for CLI/API/frontend integration
+- JSON tool schema for LLM/function-call style contracts
+- FastAPI adapter for API-facing demos
+- Workflow tracing for routed tool execution
 - Timing analysis engine with simple critical-path estimation
 - SPICE log analyzer for warnings, errors, and measurement extraction
+- Sparse matrix assembly and Gaussian linear solver
+- Newton-Raphson numerical method utility
+- Small DC circuit simulator using nodal analysis
 - Retrieval index over design objects for lightweight RAG-style context lookup
+- Graph visualization export as DOT and JSON graph data
 - Unit testing for correctness
 - CMake-based build system
 
@@ -76,6 +83,23 @@ Frontend / CLI / API
 ```
 
 The current implementation keeps the agent boundary deterministic and testable. The `Planner` maps natural-language-like requests into tool intents, `EdaToolRouter` invokes the correct domain engine, and each tool returns a `StructuredOutput` object instead of printing ad hoc text.
+
+### Upgrade Checklist
+
+Phase 1:
+
+- Tool routing: implemented in `Planner` and `EdaToolRouter`
+- JSON tool schema: implemented under `schemas/`
+- Validation engine: implemented in `DesignChecker` and routed as `rule_validation`
+- RAG: implemented as a lightweight keyword retrieval index over design objects
+- FastAPI: implemented as an API adapter in `api/server.py`
+- Workflow tracing: implemented in `WorkflowTracer` and `run_traced()`
+
+Phase 2:
+
+- Timing analysis: implemented in `TimingAnalysisEngine`
+- SPICE log analysis: implemented in `SpiceLogAnalyzer`
+- Graph visualization: implemented in `GraphExporter` with DOT and JSON exports
 
 ---
 
@@ -228,6 +252,12 @@ The project includes unit tests covering:
 - SPICE log summary extraction
 - retrieval index search
 - planner and tool router dispatch
+- workflow tracing
+- DOT / JSON graph export
+- sparse matrix accumulation
+- Gaussian linear solver
+- Newton-Raphson root solving
+- DC circuit simulation
 
 Example:
 
@@ -246,8 +276,24 @@ The agent-facing layer is intentionally small and deterministic:
 - `Planner` classifies user queries into tool intents
 - `EdaToolRouter` dispatches those intents to EDA engines
 - `StructuredOutput` carries status, summary, and named result sections
+- `WorkflowTracer` records request id, stage, tool name, status, elapsed time, and summary message
 
 This makes the project easy to connect to a future LLM agent while keeping core EDA logic testable without network calls or model dependencies.
+
+### API and Tool Schema
+
+The repository includes JSON schema files for tool requests and structured outputs:
+
+- `schemas/tool_schema.json`
+- `schemas/structured_output.schema.json`
+
+The FastAPI adapter in `api/server.py` exposes:
+
+- `GET /health`
+- `GET /schemas/tool`
+- `POST /tools/run`
+
+The API layer is intentionally thin: it keeps the C++ engine as the source of truth and provides a clean integration point for frontend, CLI automation, or LLM tool-calling demos.
 
 ### 1. Hierarchical Object Model
 
@@ -323,6 +369,17 @@ The system supports saving and reloading the design database via a custom text f
 
 ## Added Analysis and Retrieval Engines
 
+### Numerical Methods, Sparse Solver, and Circuit Simulation
+
+The simulation layer adds a small numerical core that mirrors the foundation of circuit simulation tools:
+
+- `SparseMatrix` stores matrix entries in triplet form and supports accumulated stamping
+- `LinearSolver` solves sparse-stamped systems through dense Gaussian elimination with partial pivoting
+- `NumericalMethods` provides Newton-Raphson root solving for nonlinear analysis workflows
+- `CircuitSimulator` performs a simplified DC operating-point solve using nodal analysis
+
+This is intentionally compact, but it demonstrates the key workflow used in SPICE-like tools: stamp devices into a conductance matrix, solve the linear system, and report node voltages.
+
 ### Timing Analysis Engine
 
 The timing engine estimates a critical path through the top-level connectivity graph using simple per-cell delay models. It is not a replacement for a production STA engine, but it demonstrates the architecture needed for timing-oriented EDA workflows:
@@ -347,6 +404,15 @@ This models the post-simulation analysis layer often needed in circuit design au
 
 The retrieval index converts cells, instances, and nets into searchable text records. This gives a future LLM/RAG layer a deterministic way to retrieve relevant design context before answering questions or selecting tools.
 
+### Graph Visualization
+
+The graph exporter emits both:
+
+- DOT text for Graphviz-style visualization
+- JSON graph data for frontend rendering
+
+This allows connectivity data to be reused by a browser UI, CLI graph export, or downstream visualization pipeline.
+
 ---
 
 ## Design Philosophy
@@ -367,8 +433,8 @@ Key ideas:
 
 - graph-based fan-in / fan-out traversal
 - richer STA data model with clocks, constraints, slew, and load
-- JSON structured output adapter for API usage
-- tool schema layer for direct LLM function calling
+- nonlinear device models for diode/MOS transistor simulation
+- transient simulation using backward Euler or trapezoidal integration
 - vector embedding backend for retrieval at larger scale
 - ID-based storage for better memory locality
 - performance benchmarking (parse/query/update latency)

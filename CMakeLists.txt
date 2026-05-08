@@ -18,6 +18,12 @@ set(PROJECT_SOURCES
     src/spice_log_analyzer.cpp
     src/design_retrieval.cpp
     src/tool_router.cpp
+    src/workflow_tracer.cpp
+    src/graph_exporter.cpp
+    src/sparse_matrix.cpp
+    src/linear_solver.cpp
+    src/numerical_methods.cpp
+    src/circuit_simulator.cpp
 )
 
 add_executable(mini_eda_design_db

@@ -1,6 +1,8 @@
 #include "agent/tool_router.h"
 #include "parser/netlist_parser.h"
 #include "query/connectivity_query.h"
+#include "simulation/circuit_simulator.h"
+#include "simulation/numerical_methods.h"
 #include "validate/checker.h"
 #include "io/serializer.h"
 #include "update/incremental_update.h"
@@ -144,6 +146,19 @@ int main(int argc, char** argv) {
     print_structured_output(router.run(planner.plan("run connectivity on TOP nets")));
     print_structured_output(router.run(planner.plan("estimate critical timing path")));
     print_structured_output(router.run(planner.plan("search RAG context for u2 NAND2 net")));
+    print_structured_output(router.run(planner.plan("export graph visualization for TOP")));
+
+    WorkflowTracer tracer;
+    print_structured_output(router.run_traced(planner.plan("run validation checks"), tracer, "demo-request-1"));
+    std::cout << "\nWorkflow trace:\n";
+    for (const auto& event : tracer.events()) {
+        std::cout << "  - " << event.request_id << " "
+                  << event.stage << " "
+                  << event.tool_name << " "
+                  << event.status << " "
+                  << event.elapsed_ms << "ms "
+                  << event.message << "\n";
+    }
 
     ToolRequest spice_request;
     spice_request.intent = ToolIntent::SpiceLog;
@@ -152,6 +167,28 @@ int main(int argc, char** argv) {
         ".measure tran delay = 1.25e-09\n"
         "total power = 2.4e-03\n";
     print_structured_output(router.run(spice_request));
+
+    std::cout << "\n=== Numerical Solver / Circuit Simulation Demo ===\n";
+    NumericalMethods methods;
+    auto root = methods.newton_raphson(
+        [](double x) { return x * x - 2.0; },
+        [](double x) { return 2.0 * x; },
+        1.0
+    );
+    if (root.converged) {
+        std::cout << "Newton-Raphson sqrt(2) estimate: " << root.root
+                  << " in " << root.iterations << " iterations\n";
+    }
+
+    CircuitSimulator simulator;
+    simulator.add_resistor("R1", "n1", "0", 1000.0);
+    simulator.add_current_source("I1", "0", "n1", 0.001);
+    auto dc = simulator.solve_dc();
+    if (dc.converged) {
+        std::cout << "DC operating point n1: " << dc.node_voltages["n1"] << " V\n";
+    } else {
+        std::cout << "DC simulation failed: " << dc.message << "\n";
+    }
 
     return 0;
 }

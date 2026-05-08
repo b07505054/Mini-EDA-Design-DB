@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/b07505054/Mini-EDA-Design-DB/schemas/structured_output.schema.json",
+  "title": "Mini EDA Structured Output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ok", "tool_name", "summary", "sections"],
+  "properties": {
+    "ok": {
+      "type": "boolean"
+    },
+    "tool_name": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "items"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request_id", "stage", "tool_name", "status", "elapsed_ms", "message"],
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "tool_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

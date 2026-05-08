@@ -3,11 +3,18 @@
 #include "analysis/timing_analysis.h"
 #include "parser/netlist_parser.h"
 #include "retrieval/design_retrieval.h"
+#include "simulation/circuit_simulator.h"
+#include "simulation/linear_solver.h"
+#include "simulation/numerical_methods.h"
+#include "simulation/sparse_matrix.h"
+#include "trace/workflow_tracer.h"
+#include "visualization/graph_exporter.h"
 #include "validate/checker.h"
 #include "query/connectivity_query.h"
 #include "io/serializer.h"
 #include "update/incremental_update.h"
 #include <cassert>
+#include <cmath>
 #include <fstream>
 #include <iostream>
 
@@ -351,6 +358,9 @@ static void test_planner_and_tool_router() {
     auto retrieval_request = planner.plan("search RAG context for u2 NAND2 net");
     assert(retrieval_request.intent == ToolIntent::Retrieval);
 
+    auto graph_request = planner.plan("export graph visualization for TOP");
+    assert(graph_request.intent == ToolIntent::GraphVisualization);
+
     auto timing_output = router.run(timing_request);
     assert(timing_output.ok);
     assert(timing_output.tool_name == "timing_analysis");
@@ -365,6 +375,79 @@ static void test_planner_and_tool_router() {
     auto spice_output = router.run(spice_request);
     assert(spice_output.ok);
     assert(spice_output.tool_name == "spice_log_analyzer");
+
+    WorkflowTracer tracer;
+    auto graph_output = router.run_traced(graph_request, tracer, "req-1");
+    assert(graph_output.ok);
+    assert(graph_output.tool_name == "graph_visualization");
+    assert(!graph_output.sections.empty());
+    assert(tracer.events().size() == 1);
+    assert(tracer.events()[0].request_id == "req-1");
+    assert(tracer.events()[0].status == "ok");
+}
+
+static void test_graph_exporter() {
+    DesignDatabase db = build_sample_db();
+    GraphExporter exporter(db);
+
+    const auto dot = exporter.export_dot("TOP");
+    const auto json = exporter.export_json("TOP");
+
+    assert(dot.find("graph \"TOP\"") != std::string::npos);
+    assert(dot.find("u1") != std::string::npos);
+    assert(json.find("\"nodes\"") != std::string::npos);
+    assert(json.find("\"edges\"") != std::string::npos);
+    assert(json.find("\"top_cell\":\"TOP\"") != std::string::npos);
+}
+
+static void test_sparse_matrix_accumulation() {
+    SparseMatrix matrix(2, 2);
+    matrix.add(0, 0, 1.0);
+    matrix.add(0, 0, 2.5);
+    matrix.add(1, 0, -1.0);
+
+    assert(std::fabs(matrix.get(0, 0) - 3.5) < 1e-9);
+    assert(std::fabs(matrix.get(1, 0) + 1.0) < 1e-9);
+    assert(std::fabs(matrix.get(0, 1)) < 1e-9);
+}
+
+static void test_linear_solver() {
+    SparseMatrix matrix(2, 2);
+    matrix.add(0, 0, 2.0);
+    matrix.add(0, 1, 1.0);
+    matrix.add(1, 0, 1.0);
+    matrix.add(1, 1, 3.0);
+
+    LinearSolver solver;
+    auto result = solver.solve_gaussian(matrix, {1.0, 2.0});
+
+    assert(result.converged);
+    assert(result.solution.size() == 2);
+    assert(std::fabs(result.solution[0] - 0.2) < 1e-9);
+    assert(std::fabs(result.solution[1] - 0.6) < 1e-9);
+}
+
+static void test_newton_raphson() {
+    NumericalMethods methods;
+    auto result = methods.newton_raphson(
+        [](double x) { return x * x - 2.0; },
+        [](double x) { return 2.0 * x; },
+        1.0
+    );
+
+    assert(result.converged);
+    assert(std::fabs(result.root - std::sqrt(2.0)) < 1e-6);
+}
+
+static void test_dc_circuit_simulator() {
+    CircuitSimulator simulator;
+    simulator.add_resistor("R1", "n1", "0", 1000.0);
+    simulator.add_current_source("I1", "0", "n1", 0.001);
+
+    auto result = simulator.solve_dc();
+    assert(result.converged);
+    assert(result.node_voltages.count("n1"));
+    assert(std::fabs(result.node_voltages["n1"] - 1.0) < 1e-9);
 }
 
 int main() {
@@ -379,6 +462,11 @@ int main() {
     test_spice_log_analyzer();
     test_retrieval_index();
     test_planner_and_tool_router();
+    test_graph_exporter();
+    test_sparse_matrix_accumulation();
+    test_linear_solver();
+    test_newton_raphson();
+    test_dc_circuit_simulator();
     std::cout << "All tests passed.\n";
     return 0;
 }

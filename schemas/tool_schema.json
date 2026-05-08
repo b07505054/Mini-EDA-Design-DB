@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/b07505054/Mini-EDA-Design-DB/schemas/tool_schema.json",
+  "title": "Mini EDA Tool Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["intent"],
+  "properties": {
+    "intent": {
+      "type": "string",
+      "enum": [
+        "connectivity",
+        "validation",
+        "timing",
+        "spice_log",
+        "retrieval",
+        "graph_visualization",
+        "database_summary"
+      ]
+    },
+    "top_cell": {
+      "type": "string",
+      "default": "TOP",
+      "description": "Top-level cell used by hierarchical analysis tools."
+    },
+    "object_name": {
+      "type": "string",
+      "description": "Optional object name such as a net, instance, endpoint, or file path."
+    },
+    "payload": {
+      "type": "string",
+      "description": "Free-form text used by retrieval queries or SPICE log analysis."
+    }
+  }
+}

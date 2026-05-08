@@ -30,7 +30,10 @@ ToolRequest Planner::plan(const std::string& user_query) const {
     request.payload = user_query;
 
     const std::string lower = to_lower(user_query);
-    if (lower.find("find") != std::string::npos || lower.find("search") != std::string::npos ||
+    if (lower.find("graph") != std::string::npos || lower.find("visual") != std::string::npos ||
+        lower.find("dot") != std::string::npos) {
+        request.intent = ToolIntent::GraphVisualization;
+    } else if (lower.find("find") != std::string::npos || lower.find("search") != std::string::npos ||
         lower.find("rag") != std::string::npos || lower.find("explain") != std::string::npos) {
         request.intent = ToolIntent::Retrieval;
     } else if (lower.find("timing") != std::string::npos || lower.find("critical") != std::string::npos) {
@@ -62,12 +65,25 @@ StructuredOutput EdaToolRouter::run(const ToolRequest& request) const {
             return run_spice_log(request);
         case ToolIntent::Retrieval:
             return run_retrieval(request);
+        case ToolIntent::GraphVisualization:
+            return run_graph_visualization(request);
         case ToolIntent::DatabaseSummary:
             return run_database_summary();
         case ToolIntent::Unknown:
         default:
             return StructuredOutput{false, "planner", "No matching EDA tool intent was found.", {}};
     }
+}
+
+StructuredOutput EdaToolRouter::run_traced(
+    const ToolRequest& request,
+    WorkflowTracer& tracer,
+    const std::string& request_id
+) const {
+    ScopedTraceEvent trace(tracer, request_id, "tool_execution", "eda_tool_router");
+    auto output = run(request);
+    trace.finish(output.ok ? "ok" : "error", output.summary);
+    return output;
 }
 
 StructuredOutput EdaToolRouter::run_connectivity(const ToolRequest& request) const {
@@ -148,6 +164,16 @@ StructuredOutput EdaToolRouter::run_retrieval(const ToolRequest& request) const 
         items.push_back(result.id + " [score=" + std::to_string(result.score) + "] " + result.text);
     }
     out.sections.push_back({"matches", items});
+    return out;
+}
+
+StructuredOutput EdaToolRouter::run_graph_visualization(const ToolRequest& request) const {
+    GraphExporter exporter(db_);
+    StructuredOutput out;
+    out.tool_name = "graph_visualization";
+    out.summary = "Graph visualization exported for top cell " + request.top_cell + ".";
+    out.sections.push_back({"dot", {exporter.export_dot(request.top_cell)}});
+    out.sections.push_back({"json_graph", {exporter.export_json(request.top_cell)}});
     return out;
 }
 
