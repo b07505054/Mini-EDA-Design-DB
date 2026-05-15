@@ -1,24 +1,29 @@
 # Mini EDA Design DB
 
-A lightweight hierarchical design database and connectivity query engine implemented in modern C++.
+A modern C++ EDA infrastructure project that combines a hierarchical design database, connectivity and validation engines, numerical simulation components, and an agent-ready workflow layer.
 
-This project models core infrastructure concepts commonly found in EDA (Electronic Design Automation) platforms, including hierarchical design representation, connectivity management, structural validation, and incremental updates.
+The project started as a lightweight circuit design database, then evolved into a small **AI-assisted engineering tool platform**. It now models how an LLM agent or API service can route user intent into deterministic EDA tools, execute analysis workflows, trace each step, and return structured results for a CLI, FastAPI adapter, or future frontend.
 
-It has also been upgraded into a small **agent-ready EDA tool platform**: user intent can be planned, routed into domain tools, executed against the design database, and returned as structured output for a CLI, API, or future frontend.
+It is intentionally compact, but it touches several core areas found in production engineering software: parsing, mutable in-memory data models, rule validation, sparse-matrix stamping, numerical solving, simplified circuit simulation, retrieval over design context, workflow tracing, and tool-schema based integration.
 
 ---
 
 ## Overview
 
-This project is designed as a **systems-oriented C++ infrastructure project**, focusing on:
+This project is designed as a **systems-oriented EDA and AI workflow infrastructure project**, focusing on:
 
-- hierarchical object modeling
-- parsing and database design
-- connectivity representation
-- validation and correctness
-- incremental (in-place) updates
+- hierarchical design object modeling
+- netlist parsing and mutable database design
+- connectivity query and structural validation
+- incremental in-place design updates
+- timing, simulation-log, and graph-analysis utilities
+- sparse matrix assembly and numerical solving
+- simplified DC circuit simulation using nodal analysis
+- agent-style planner and tool routing
+- JSON tool schemas, structured outputs, and workflow tracing
+- FastAPI-based integration for API-facing demos
 
-Instead of treating the system as a one-time parser, it was extended into a **mutable in-memory design database**, where localized edits can be applied without rebuilding the entire design.
+Instead of treating the system as a one-time parser, it behaves like a small extensible engineering platform: localized edits can be applied without rebuilding the design, analysis tools can be invoked through a router, and results can be consumed by automation layers.
 
 ---
 
@@ -72,14 +77,17 @@ EDA Tool Layer
   |-- Rule Validation Engine
   |-- Timing Analysis Engine
   |-- SPICE Log Analyzer
+  |-- Sparse Matrix / Linear Solver
+  |-- DC Circuit Simulator
   |-- Retrieval System (RAG-style index)
+  |-- Graph Visualization Exporter
   `-- Design Database
   |
   v
-Structured Output
+Structured Output + Workflow Trace
   |
   v
-Frontend / CLI / API
+Frontend / CLI / FastAPI
 ```
 
 The current implementation keeps the agent boundary deterministic and testable. The `Planner` maps natural-language-like requests into tool intents, `EdaToolRouter` invokes the correct domain engine, and each tool returns a `StructuredOutput` object instead of printing ad hoc text.
